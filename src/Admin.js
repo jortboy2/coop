@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // ====== CẤU HÌNH ======
-const API_URL = "http://localhost:3001"; // đổi thành địa chỉ server của bạn
+const API_URL = "https://vannghimomo.onrender.com"; // đổi thành địa chỉ server của bạn
 const PHONES = ["0995383598", "0993059687"]; // đổi thành 2 số điện thoại thật
 const ADMIN_USER = "admin";
 const ADMIN_PASS = "1";
@@ -11,7 +11,8 @@ function Admin() {
   const [loggedIn, setLoggedIn] = useState(
     sessionStorage.getItem("admin_ok") === "1",
   );
-
+  const STORE_ADDRESS =
+    "520 Đường Điện Biên Phủ, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh";
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [loginErr, setLoginErr] = useState("");
@@ -37,7 +38,14 @@ function Admin() {
 
     return Number(value).toLocaleString("vi-VN") + " đ";
   };
-
+  // Chọn cửa hàng
+  const [stores, setStores] = useState([]);
+  const [storeLoading, setStoreLoading] = useState(false);
+  const [storeError, setStoreError] = useState("");
+  const [storeSearched, setStoreSearched] = useState(false);
+  const [selectedStore, setSelectedStore] = useState(null);
+  const [storeMsg, setStoreMsg] = useState("");
+  const [storeUpdating, setStoreUpdating] = useState(false);
   // ========================================
   // ĐĂNG NHẬP
   // ========================================
@@ -62,7 +70,11 @@ function Admin() {
 
   const handleLogout = () => {
     sessionStorage.removeItem("admin_ok");
-
+    setStores([]);
+    setStoreError("");
+    setStoreSearched(false);
+    setSelectedStore(null);
+    setStoreMsg("");
     setLoggedIn(false);
     setInfo(null);
     setMsg("");
@@ -105,6 +117,7 @@ function Admin() {
 
         body: JSON.stringify({
           keyword: keyword.trim(),
+          phone: phone,
         }),
       });
 
@@ -254,7 +267,95 @@ function Admin() {
       setLoading(false);
     }
   };
+  // ========================================
+  // TÌM CỬA HÀNG THEO ĐỊA CHỈ
+  // ========================================
 
+  const searchStores = async () => {
+    if (storeLoading) return;
+
+    setStoreLoading(true);
+    setStoreError("");
+    setStoreMsg("");
+    setStores([]);
+    setStoreSearched(false);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/coop-stores?address=${encodeURIComponent(STORE_ADDRESS)}`,
+        { cache: "no-store" },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !Array.isArray(data.stores)) {
+        throw new Error(data.message || "Không thể tìm cửa hàng");
+      }
+
+      setStores(data.stores);
+      setStoreSearched(true);
+    } catch (error) {
+      setStoreError(error.message);
+    } finally {
+      setStoreLoading(false);
+    }
+  };
+
+  // ========================================
+  // CHỌN CỬA HÀNG
+  // ========================================
+
+  const selectStore = (store) => {
+    setSelectedStore(store);
+    setStoreMsg("✅ Đã chọn cửa hàng. Bấm Cập nhật cửa hàng để lưu.");
+  };
+
+  // ========================================
+  // CẬP NHẬT CỬA HÀNG LÊN FIREBASE
+  // ========================================
+
+  const updateStore = async () => {
+    if (!selectedStore) {
+      return setStoreMsg("❌ Vui lòng chọn cửa hàng");
+    }
+
+    setStoreUpdating(true);
+    setStoreMsg("");
+
+    try {
+      const response = await fetch(`${API_URL}/coop-updatestore`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone,
+          terminalCode: selectedStore.terminalCode,
+          terminalId: selectedStore.terminalId,
+          siteId: selectedStore.siteId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Cập nhật thất bại");
+      }
+
+      setStoreMsg(
+        `✅ Đã cập nhật cửa hàng "${selectedStore.terminalName}" cho ${phone}`,
+      );
+
+      // Ẩn danh sách sau khi cập nhật xong
+      setStores([]);
+      setStoreSearched(false);
+      setSelectedStore(null);
+    } catch (error) {
+      setStoreMsg("❌ " + error.message);
+    } finally {
+      setStoreUpdating(false);
+    }
+  };
   // ========================================
   // CSS
   // ========================================
@@ -569,7 +670,71 @@ function Admin() {
     .admin-login input {
       margin-bottom: 16px;
     }
+    .admin-stores {
+      display: grid;
+      grid-template-columns: repeat(auto-fill,minmax(260px,1fr));
+      gap: 14px;
+    }
 
+    .admin-store {
+      border: 1px solid #e5e9f0;
+      border-radius: 14px;
+      padding: 14px;
+      background: white;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: 0.2s;
+      min-width: 0;
+    }
+
+    .admin-store:hover {
+      border-color: #93b5ff;
+      box-shadow: 0 8px 20px rgba(37,99,235,0.09);
+    }
+
+    .admin-store.selected {
+      border: 2px solid #2563eb;
+      background: #f5f9ff;
+    }
+
+    .admin-store-name {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .admin-store-addr {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .admin-store-meta {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .admin-store-distance {
+      align-self: flex-start;
+      font-size: 12px;
+      font-weight: 600;
+      color: #2563eb;
+      background: #edf2ff;
+      padding: 4px 9px;
+      border-radius: 7px;
+    }
+
+    .admin-store-selected {
+      background: #f5f8ff;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 18px;
+      font-size: 14px;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
     @media (max-width: 600px) {
       .admin-page {
         padding: 16px 10px;
@@ -697,7 +862,115 @@ function Admin() {
             Đăng xuất
           </button>
         </div>
+        {/* CHỌN CỬA HÀNG */}
 
+        <div className="admin-card" id="store-management">
+          <h2>Chọn cửa hàng</h2>
+
+          <div className="admin-actions">
+            <button
+              className="admin-btn admin-primary"
+              onClick={searchStores}
+              disabled={storeLoading}
+            >
+              {storeLoading ? "Đang tìm..." : "Tìm cửa hàng"}
+            </button>
+          </div>
+
+          {storeError && (
+            <div className="admin-message admin-error">{storeError}</div>
+          )}
+
+          {storeLoading && (
+            <div className="admin-loading">
+              <div className="admin-spinner"></div>
+              Đang tìm cửa hàng...
+            </div>
+          )}
+
+          {!storeLoading && storeSearched && (
+            <div className="admin-result-title">
+              Tìm thấy <b>{stores.length}</b> cửa hàng
+            </div>
+          )}
+
+          {!storeLoading && storeSearched && stores.length === 0 && (
+            <div className="admin-loading">Không tìm thấy cửa hàng phù hợp</div>
+          )}
+
+          <div className="admin-stores">
+            {stores.map((store) => {
+              const selected = selectedStore?.terminalId === store.terminalId;
+
+              return (
+                <div
+                  key={`${store.terminalId}-${store.siteId}`}
+                  className={`admin-store ${selected ? "selected" : ""}`}
+                >
+                  <div className="admin-store-name">{store.terminalName}</div>
+
+                  <div className="admin-store-addr">{store.fullAddress}</div>
+
+                  <div className="admin-store-meta">
+                    Mã: {store.terminalCode} · Terminal: {store.terminalId} ·
+                    Site: {store.siteId}
+                  </div>
+
+                  {store.distance != null && (
+                    <div className="admin-store-distance">
+                      {store.distance} km
+                    </div>
+                  )}
+
+                  <button
+                    className={`admin-btn admin-select-btn ${
+                      selected ? "admin-success" : "admin-primary"
+                    }`}
+                    style={{ marginTop: 8 }}
+                    disabled={storeUpdating}
+                    onClick={() => selectStore(store)}
+                  >
+                    {selected ? "✓ Đã chọn" : "Chọn cửa hàng"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {selectedStore && (
+            <div className="admin-store-selected">
+              <div>
+                <b>Cửa hàng đã chọn:</b> {selectedStore.terminalName}
+              </div>
+              <div>terminal: {selectedStore.terminalCode}</div>
+              <div>terminalId: {selectedStore.terminalId}</div>
+              <div>siteId: {selectedStore.siteId}</div>
+              <div>
+                Áp dụng cho tài khoản: <b>{phone}</b>
+              </div>
+
+              <div className="admin-actions" style={{ marginTop: 12 }}>
+                <button
+                  className="admin-btn admin-success"
+                  onClick={updateStore}
+                  disabled={storeUpdating}
+                >
+                  {storeUpdating ? "Đang xử lý..." : "Cập nhật cửa hàng"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {storeMsg && (
+            <div
+              className={`admin-message ${
+                storeMsg.startsWith("❌") ? "admin-error" : ""
+              }`}
+            >
+              {storeMsg}
+            </div>
+          )}
+        </div>
         {/* QUẢN LÝ SKU */}
 
         <div className="admin-card" id="sku-management">
@@ -731,7 +1004,6 @@ function Admin() {
 
               <input
                 className="admin-input"
-                
                 placeholder="Nhập hoặc chọn SKU bên dưới"
                 value={sku}
                 disabled
