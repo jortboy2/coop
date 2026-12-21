@@ -1,7 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { Routes, Route } from "react-router-dom";
+import Admin from "./Admin";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 
-function App() {
+
+function Home() {
   const API_URL = "https://vannghimomo.onrender.com";
 
   const [quantity, setQuantity] = useState(1);
@@ -27,13 +30,10 @@ function App() {
       try {
         setLoadingPrice(true);
 
-        const response = await fetch(
-          `${API_URL}/coop-price`,
-          {
-            cache: "no-store",
-            signal: controller.signal,
-          }
-        );
+        const response = await fetch(`${API_URL}/coop-price`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
         const data = await response.json();
 
@@ -53,7 +53,6 @@ function App() {
 
         setPrice(productPrice);
         setSku(String(data.sku));
-
       } catch (err) {
         if (err.name !== "AbortError") {
           setError(err.message);
@@ -72,11 +71,7 @@ function App() {
 
   // Thay đổi số lượng
   const changeQuantity = (value) => {
-    if (
-      !Number.isInteger(value) ||
-      value < 1 ||
-      value > 100
-    ) {
+    if (!Number.isInteger(value) || value < 1 || value > 100) {
       return;
     }
 
@@ -86,13 +81,7 @@ function App() {
 
   // Tạo thanh toán
   const handlePayment = async () => {
-    if (
-      processing.current ||
-      loading ||
-      loadingPrice ||
-      !price ||
-      !sku
-    ) {
+    if (processing.current || loading || loadingPrice || !price || !sku) {
       return;
     }
 
@@ -101,17 +90,13 @@ function App() {
     setLoading(true);
     setError("");
 
-    const paymentTab = window.open(
-      "about:blank",
-      "_blank"
-    );
+    const paymentTab = window.open("about:blank", "_blank");
 
     try {
       if (paymentTab) {
         paymentTab.opener = null;
 
-        paymentTab.document.title =
-          "Đang tạo thanh toán";
+        paymentTab.document.title = "Đang tạo thanh toán";
 
         paymentTab.document.body.style.margin = "0";
 
@@ -160,37 +145,29 @@ function App() {
       if (!requestId) {
         requestId = crypto.randomUUID();
 
-        sessionStorage.setItem(
-          storageKey,
-          requestId
-        );
+        sessionStorage.setItem(storageKey, requestId);
       }
 
       console.log("Request ID:", requestId);
 
-      const response = await fetch(
-        `${API_URL}/coop-create`,
-        {
-          method: "POST",
+      const response = await fetch(`${API_URL}/coop-create`, {
+        method: "POST",
 
-          headers: {
-            "Content-Type": "application/json",
-          },
+        headers: {
+          "Content-Type": "application/json",
+        },
 
-          body: JSON.stringify({
-            quantity,
-         
-            requestId,
-          }),
-        }
-      );
+        body: JSON.stringify({
+          quantity,
+
+          requestId,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Không thể tạo thanh toán"
-        );
+        throw new Error(data.message || "Không thể tạo thanh toán");
       }
 
       if (Number(data.amount) !== amount) {
@@ -232,7 +209,6 @@ function App() {
       } else {
         window.location.assign(data.returnUrl);
       }
-
     } catch (err) {
       if (paymentTab && !paymentTab.closed) {
         paymentTab.close();
@@ -240,7 +216,6 @@ function App() {
 
       console.error(err.message);
       setError(err.message);
-
     } finally {
       processing.current = false;
       setLoading(false);
@@ -250,7 +225,6 @@ function App() {
   return (
     <div className="App">
       <div className="payment-card">
-
         <div className="header">
           <h1>Thanh toán</h1>
           <p>Nhập số lượng cần thanh toán</p>
@@ -259,11 +233,7 @@ function App() {
         <div className="amount-box">
           <span>Số tiền thanh toán</span>
 
-          <h2>
-            {loadingPrice
-              ? "Đang lấy giá..."
-              : formatMoney(amount)}
-          </h2>
+          <h2>{loadingPrice ? "Đang lấy giá..." : formatMoney(amount)}</h2>
         </div>
 
         <div className="quantity-section">
@@ -284,9 +254,7 @@ function App() {
               value={quantity}
               disabled={loading}
               onFocus={(e) => e.target.select()}
-              onChange={(e) =>
-                changeQuantity(Number(e.target.value))
-              }
+              onChange={(e) => changeQuantity(Number(e.target.value))}
             />
 
             <button
@@ -315,11 +283,7 @@ function App() {
           <strong>{formatMoney(amount)}</strong>
         </div>
 
-        {error && (
-          <div className="error">
-            {error}
-          </div>
-        )}
+        {error && <div className="error">{error}</div>}
 
         <button
           className="payment-btn"
@@ -337,9 +301,17 @@ function App() {
             "Thanh toán MoMo"
           )}
         </button>
-
       </div>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/admin" element={<Admin />} />
+    </Routes>
   );
 }
 
